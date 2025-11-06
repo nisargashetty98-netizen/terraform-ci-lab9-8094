@@ -1,0 +1,73 @@
+name: terraform-ci
+
+on:
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  fmt-validate-plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.8.5
+
+      # 🔹 Warmup artifact
+      - name: Create warmup artifact
+        run: |
+          echo "run $GITHUB_RUN_ID $(git rev-parse --short HEAD)" > hello-8094.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hello-8094
+          path: hello-8094.txt
+
+      # 🔹 Core Terraform steps
+      - name: Terraform FMT
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Validate
+        run: terraform validate -no-color
+
+      - name: Terraform Plan
+        run: terraform plan -no-color -out=tfplan.bin
+
+      - name: Terraform Show → plan.txt
+        run: terraform show -no-color tfplan.bin | tee plan.txt
+
+      - name: Upload Plan Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tf-plan-8094
+          path: plan.txt
+
+      # 🔹 Optional: PR comment
+      - name: Extract plan summary
+        id: extract
+        run: |
+          SUMMARY=$(tail -n 20 plan.txt)
+          echo "summary<<EOF" >> $GITHUB_OUTPUT
+          echo "$SUMMARY" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Comment summary on PR
+        if: github.event_name == 'pull_request'
+        uses: peter-evans/create-or-update-comment@v4
+        with:
+          issue-number: ${{ github.event.pull_request.number }}
+          body: |
+            **Terraform plan summary** — run #${{ github.run_number }}
+            ```terraform
+            ${{ steps.extract.outputs.summary }}
+            ```
