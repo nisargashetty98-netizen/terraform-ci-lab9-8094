@@ -12,15 +12,17 @@ jobs:
       id-token: write
 
     steps:
+      # 1️⃣ Checkout the repo code (MUST be first)
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # 2️⃣ Setup Terraform
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.8.5
 
-      # 🔹 Warmup artifact
+      # 3️⃣ Warmup artifact
       - name: Create warmup artifact
         run: |
           echo "run $GITHUB_RUN_ID $(git rev-parse --short HEAD)" > hello-8094.txt
@@ -30,7 +32,7 @@ jobs:
           name: hello-8094
           path: hello-8094.txt
 
-      # 🔹 Core Terraform steps
+      # 4️⃣ Core Terraform workflow
       - name: Terraform FMT
         run: terraform fmt -check -recursive
 
@@ -52,7 +54,7 @@ jobs:
           name: tf-plan-8094
           path: plan.txt
 
-      # 🔹 Optional: PR comment
+      # 5️⃣ Optional: comment plan summary on PR
       - name: Extract plan summary
         id: extract
         run: |
